@@ -49,6 +49,11 @@ class ParseShowsrcVersionTests(unittest.TestCase):
     def test_extracts_the_version_field(self):
         self.assertEqual(parse_showsrc_version(FIXTURE_SHOWSRC), "1:20.9.0~dfsg-1")
 
+    def test_picks_the_newest_of_several_stanzas(self):
+        older = FIXTURE_SHOWSRC.replace("1:20.9.0~dfsg-1", "1:20.8.0~dfsg-1")
+        newer = FIXTURE_SHOWSRC.replace("1:20.9.0~dfsg-1", "1:21.0.0~dfsg-1")
+        self.assertEqual(parse_showsrc_version(older + newer + FIXTURE_SHOWSRC), "1:21.0.0~dfsg-1")
+
     def test_raises_when_no_version_field_present(self):
         with self.assertRaises(LookupError):
             parse_showsrc_version("N: Unable to locate package asterisk\n")

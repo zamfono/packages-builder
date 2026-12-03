@@ -9,6 +9,8 @@ deb822 format this one-line content is not."""
 import email.parser
 from pathlib import Path
 
+from orchestrator.versioncheck import newest_first
+
 SID_SOURCELIST_CONTENT = "deb-src http://deb.debian.org/debian sid main\n"
 
 
@@ -32,9 +34,13 @@ def scoped_apt_opts(sourcelist_path: str, state_dir: str) -> "list[str]":
 
 
 def parse_showsrc_version(output: str) -> str:
-    # showsrc output is an RFC822-style stanza; the stdlib header parser
-    # handles field folding, so no line scanning is needed.
-    version = email.parser.Parser().parsestr(output, headersonly=True)["Version"]
-    if version is None:
+    """The newest Version of the showsrc stanzas: sid can carry an older
+    source next to the new one while some architecture still has the old
+    one's binaries, and apt-cache lists them in no particular order."""
+    versions = [
+        v.strip() for stanza in output.split("\n\n")
+        if (v := email.parser.Parser().parsestr(stanza, headersonly=True)["Version"]) is not None
+    ]
+    if not versions:
         raise LookupError("no Version: field in apt-cache showsrc output")
-    return version.strip()
+    return newest_first(versions)[0]
