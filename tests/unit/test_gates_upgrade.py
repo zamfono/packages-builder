@@ -7,7 +7,7 @@ class UpgradeScriptTests(unittest.TestCase):
     def test_upgrade_script_installs_previous_from_the_public_repo(self):
         script = upgrade_check_script("2:22.4-1+zamfono13.1", "2:22.5-1+zamfono13.1")
         self.assertIn(
-            "https://packages.zamfono.com/debian/asterisk/22 trixie main", script
+            "https://packages.zamfono.com/debian/asterisk/24 trixie main", script
         )
         self.assertIn("apt-get install -y ca-certificates", script)
         self.assertIn("asterisk=2:22.4-1+zamfono13.1", script)

@@ -30,7 +30,12 @@ from orchestrator import baresip
 from orchestrator.gates_deps import check_cross_group_dependencies, check_unresolved_shlibs
 from orchestrator.gates_lint import check_dh_missing, lintian_gate_errors, parse_lintian
 from orchestrator.gates_meta import check_asterisk_core_only_dependency, check_meta_package
-from orchestrator.gates_upgrade import ARCHIVE_APT_LINE, purge_check_script, upgrade_check_script
+from orchestrator.gates_upgrade import (
+    ARCHIVE_APT_LINE,
+    ARCHIVE_URL,
+    purge_check_script,
+    upgrade_check_script,
+)
 from orchestrator.lock import acquire_lock
 from orchestrator.manifest import (
     built_modules_from_debs,
@@ -53,7 +58,12 @@ from orchestrator.sid_source import (
     scoped_apt_opts,
 )
 from orchestrator.version import compute_next_zamfono_version
-from orchestrator.versioncheck import dpkg_compare_versions, should_build, strip_zamfono_suffix
+from orchestrator.versioncheck import (
+    dpkg_compare_versions,
+    should_build,
+    strip_zamfono_suffix,
+    upstream_major,
+)
 
 RUNTIME_DIR = "/var/lib/zamfono/packages-builder/run"
 # `.list`, not `.sources` — apt selects its parser by file extension.
@@ -64,13 +74,17 @@ ARCHIVE_SOURCELIST_PATH = f"{RUNTIME_DIR}/archive.list"
 # so that source must verify against the archive key, not just HTTPS.
 ARCHIVE_SOURCELIST_CONTENT = (
     "deb-src [signed-by=/etc/zamfono/zamfono-archive-keyring.gpg]"
-    " https://packages.zamfono.com/debian/asterisk/22 trixie main\n"
+    f" {ARCHIVE_URL} trixie main\n"
 )
 # asterisk's archive; baresip's lives in orchestrator/baresip.py. The shared
 # helpers take these explicitly, so no product falls back to another's.
 PACKAGE = "asterisk"
-INDEX_BASE_URL = "https://packages.zamfono.com/debian/asterisk/22/dists/trixie/main/"
-UPLOAD_DIR = "/incoming"
+INDEX_BASE_URL = f"{ARCHIVE_URL}/dists/trixie/main/"
+# The only Asterisk major imported from sid: each major is an archive line of
+# its own, so sid moving to another major stops the build for a human to
+# open the next line (new archive, module split reviewed against it).
+ASTERISK_MAJOR = ARCHIVE_URL.rsplit("/", 1)[1]
+UPLOAD_DIR = f"/incoming-asterisk-{ASTERISK_MAJOR}"
 APT_STATE_DIR = f"{RUNTIME_DIR}/apt"
 LOCK_PATH = f"{RUNTIME_DIR}/lock"
 PRIMARY_ARCH = "amd64"
@@ -85,8 +99,8 @@ WORKSPACE_BASE = "/var/lib/zamfono/packages-builder/workspace"
 MANIFEST_PATH = "manifest/modules.json"
 # One line: the key id debsign signs .changes with. Host-local, never in Git.
 UPLOAD_KEYID_FILE = "/etc/zamfono/packages-builder/upload-keyid"
-# The chrooted upload account on the packages host; its forced
-# internal-sftp session starts in /incoming (asterisk's UPLOAD_DIR).
+# The chrooted upload account on the packages host; each archive has its
+# own incoming directory in its chroot (UPLOAD_DIR, baresip.UPLOAD_DIR).
 UPLOAD_TARGET = "zamfono-upload@10.250.0.2"
 CHANGELOG_NAME = "Zamfono Packaging"
 CHANGELOG_EMAIL = "packages@zamfono.com"
@@ -168,6 +182,11 @@ def _next_build(arch: str, rebuild: bool = False) -> "tuple[str, str | None] | N
     uploads, not packaging changes in this repository."""
     if arch == PRIMARY_ARCH:
         sid_version = sid_asterisk_version()
+        if upstream_major(sid_version) != ASTERISK_MAJOR:
+            raise RuntimeError(
+                f"sid has Asterisk {upstream_major(sid_version)} ({sid_version}), this builder"
+                f" builds Asterisk {ASTERISK_MAJOR} only; another major needs its own archive line"
+            )
         published = published_source_versions(INDEX_BASE_URL, PACKAGE)
         latest_published = published[0] if published else None
         if not rebuild and not should_build(sid_version, latest_published):

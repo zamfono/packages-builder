@@ -31,6 +31,11 @@ def strip_zamfono_suffix(version: str) -> str:
     return match.group("revision") if match else version
 
 
+def upstream_major(version: str) -> str:
+    """The upstream major of a Debian version: "1:24.0.0+dfsg-1" -> "24"."""
+    return version.split(":", 1)[-1].split(".", 1)[0]
+
+
 def should_build(sid_version: str, latest_published_version: "str | None") -> bool:
     """True when the sid source version is newer than the Debian source
     version the latest published Zamfono version was built from (the

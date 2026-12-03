@@ -2,7 +2,7 @@
 
 Builds and publishes Zamfono's Debian 13 (trixie; amd64 and arm64) packages,
 each served as a signed APT repository: module-split
-[Asterisk](https://www.asterisk.org/) 22 at
+[Asterisk](https://www.asterisk.org/) 24 at
 <https://packages.zamfono.com/debian/asterisk>, and current
 [baresip](https://github.com/baresip/baresip), built from upstream releases, at
 <https://packages.zamfono.com/debian/baresip>.
@@ -26,7 +26,7 @@ wget https://packages.zamfono.com/debian/zamfono-archive-keyring_latest_all.deb
 sudo dpkg -i zamfono-archive-keyring_latest_all.deb
 sudo tee /etc/apt/sources.list.d/zamfono.sources <<'EOF'
 Types: deb
-URIs: https://packages.zamfono.com/debian/asterisk/22
+URIs: https://packages.zamfono.com/debian/asterisk/24
 Suites: trixie
 Components: main
 Signed-By: /usr/share/keyrings/zamfono-archive-keyring.gpg
@@ -37,6 +37,8 @@ sudo apt update && sudo apt install asterisk
 Full instructions — source packages, debug symbols, the `latest`/`LTS`
 paths — are on the
 [repository landing page](https://packages.zamfono.com/debian/asterisk).
+The Asterisk 22 line, `/debian/asterisk/22`, stays published but gets no
+more builds; its last version is `1:22.10.1+dfsg+~cs6.17.60671434-1+zamfono13.3`.
 
 baresip has its own archive; with the keyring installed as above:
 
@@ -57,19 +59,8 @@ video modules. libre, baresip's library, ships inside it as a private library.
 
 ## What you get
 
-Debian's own `asterisk` source, with two changes. First, one Debian patch
-is replaced with a fixed version: Debian's `2016_opus_plc.patch` (Opus
-native packet-loss concealment, not part of upstream Asterisk) silently
-drops all audio on a transcoded call leg after the far end changes its RTP
-SSRC to a slightly lower sequence number, often for the rest of the call.
-Ours (`packaging/debian-patches/`, offered to Debian as
-[#1151451](https://bugs.debian.org/1151451)) only acts on translation paths
-starting with a native-PLC decoder (Opus, Speex, iLBC), conceals gaps and
-drops late packets within 50 packets, and treats a bigger jump either way as
-a new stream. The source package shows it: `debian/patches/2016_opus_plc.patch`
-is ours, and `apt changelog asterisk` names the replacement. Second,
-the packaging: the single modules package is split into functional groups
-(`asterisk-modules-pjsip`, `asterisk-modules-voicemail`, …), so
+Debian's own `asterisk` source, with one change, the packaging: the single
+modules package is split into functional groups (`asterisk-modules-pjsip`, `asterisk-modules-voicemail`, …), so
 `apt install asterisk` brings only the core modules and each capability is
 an explicit opt-in. `asterisk-modules` is the metapackage pulling in every
 group; the
@@ -80,7 +71,7 @@ inspectable with `apt source asterisk`.
 ## Versioning
 
 Versions are Debian's, with a rebuild counter appended:
-`1:22.10.1+dfsg+…-1` becomes `1:22.10.1+dfsg+…-1+zamfono13.1`. The suffix
+`1:24.0.0+dfsg+…-1` becomes `1:24.0.0+dfsg+…-1+zamfono13.1`. The suffix
 sorts strictly newer than the Debian base (so these packages win over
 same-version Debian ones), `13` pins the target release, and `.N` counts
 rebuilds of one unchanged Debian version — it increments only when the
@@ -95,10 +86,10 @@ A timer, every five minutes except 02:00–03:30 UTC (around the hosts'
 03:00 reboot), compares Debian `sid`'s `asterisk` source version with the
 published one; when sid is newer, one run performs:
 
-1. **Fetch + patch** — `apt-get source` from sid; the replaced Debian
-   patch is reversed and ours applied (Debian's is pinned by checksum: if
-   Debian changes or removes it, the build stops for review), and the
-   module-split packaging patch must apply with zero fuzz.
+1. **Fetch + patch** — `apt-get source` from sid, which must still have
+   this line's Asterisk major (24): another major stops the run for review,
+   since it needs an archive line of its own. The module-split packaging
+   patch must apply with zero fuzz.
 2. **Build** — in a pbuilder trixie chroot: all library dependencies come
    from trixie (only `debhelper` is pinned from sid), and the compile
    itself runs network-isolated.
@@ -132,9 +123,9 @@ The full contract lives in [`docs/specs.md`](docs/specs.md).
   (`python3 -m orchestrator.cli run`).
 - `manifest/modules.json` — the functional module groups (the product).
 - `packaging/patches/` — the module-split packaging patch.
-- `packaging/debian-patches/` — our fixed versions of Debian patches.
-- `orchestrator/packaging_overlay.py` — `REPLACED_DEBIAN_PATCHES`, the
-  Debian patches replaced and why.
+- `orchestrator/packaging_overlay.py` — `REPLACED_DEBIAN_PATCHES`, Debian
+  patches replaced with a fixed version from `packaging/debian-patches/`
+  and why (none today).
 - `packaging/baresip/debian/` — the baresip packaging (BSD-3-Clause, as
   baresip itself).
 - `install/` — Ansible provisioning of the build host.

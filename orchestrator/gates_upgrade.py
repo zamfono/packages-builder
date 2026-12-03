@@ -10,9 +10,10 @@ then upgrades to the indexed candidate directory mounted at /out.
 archive signatures (the packages host's verification covers those), and the
 candidate is unsigned by design at this point."""
 
-ARCHIVE_APT_LINE = (
-    "deb [trusted=yes] https://packages.zamfono.com/debian/asterisk/22 trixie main"
-)
+# The Asterisk line this builder follows; its last path element is the
+# Asterisk major (orchestrator.cli.ASTERISK_MAJOR).
+ARCHIVE_URL = "https://packages.zamfono.com/debian/asterisk/24"
+ARCHIVE_APT_LINE = f"deb [trusted=yes] {ARCHIVE_URL} trixie main"
 
 
 def upgrade_check_script(previous_version: str, candidate_version: str) -> str:

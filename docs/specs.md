@@ -4,13 +4,13 @@
 
 `zamfono/packages-builder` defines the build hosts `packages-builder` (amd64) and
 `packages-builder-arm64`, the builders of all Zamfono packages. They build Debian 13
-(trixie) packages of **Asterisk 22** from Debian's `asterisk` source package, split
+(trixie) packages of **Asterisk 24** from Debian's `asterisk` source package, split
 into functional module groups, and of **baresip** from its upstream releases (see [baresip](#baresip)), verify every build
 against a set of gates, and upload the result over the private network to the
 Zamfono packages host (`zamfono/packages`), which publishes each product in its own
 archive.
 
-**Scope is locked: two products, one distro** — Asterisk 22 and baresip on Debian
+**Scope is locked: two products, one distro** — Asterisk 24 and baresip on Debian
 13, amd64 and arm64. The Asterisk build starts from Debian's source package
 (building from upstream tarballs would lose AMR support and all of Debian's
 packaging).
@@ -85,7 +85,9 @@ Debian source to follow: baresip is built from upstream.
   `Release` files, and never holds the archive signing key. Its only key is its
   upload key.
 - **Multi-version / multi-distro machinery.** The repository URL layout leaves room
-  for more lines later; only Asterisk 22 and baresip on trixie are built.
+  for more lines later; only Asterisk 24 and baresip on trixie are built. The
+  Asterisk 22 line (`/debian/asterisk/22`) stays published, frozen at
+  `1:22.10.1+dfsg+~cs6.17.60671434-1+zamfono13.3`, the last 22 Debian had in sid.
 - **Publish orchestration.** Publishing is `debsign` + an SFTP batch upload; ingest and serving
   are the packages host's job.
 
@@ -96,7 +98,13 @@ Debian source to follow: baresip is built from upstream.
    03:00 unattended reboot: a run started before 02:00 is done before the
    reboot, and none starts until the host is back. It compares
    the `asterisk` source version in Debian `sid` against the last published
-   version; nothing newer → exit.
+   version; nothing newer → exit. sid's upstream major must be the archive
+   line's (24, the last element of `ARCHIVE_URL` in
+   `orchestrator/gates_upgrade.py`); any other major fails the run before the
+   source is fetched, `--rebuild` included. A new major is a new archive line
+   (`/debian/asterisk/<major>`, its own incoming directory on the packages
+   host) and a review of the module split against it, never an upload into
+   the current line.
 2. **Fetch:** `apt-get source asterisk` from sid. Building sid source on trixie
    requires `debhelper` (and its version-locked binaries) from **unstable**, pinned
    so only debhelper is raised.
@@ -107,9 +115,9 @@ Debian source to follow: baresip is built from upstream.
    files), and the Zamfono `debian/changelog` entry gets one line per replaced
    patch naming it and why. Debian's file is pinned by SHA-256; a changed or
    missing patch fails the run, so a human decides again (when Debian ships the
-   fix, our copy goes). Today that is only `2016_opus_plc.patch`, which in
-   Debian's version silences transcoded legs after a far end's SSRC change
-   (fixed version offered as Debian #1151451). Then the module-split packaging
+   fix, our copy goes). None is replaced today: our fixed `2016_opus_plc.patch`
+   (Debian #1151451) went into Debian's 1:24.0.0+dfsg+~cs6.17.60671434-1
+   unchanged. Then the module-split packaging
    patch must apply with **zero fuzz** against the fetched source; fuzz means the
    Debian packaging moved and the patch needs a rebase, not a forced apply.
 4. **Version:** append `+zamfono13.N` to the Debian source version. `N` starts at 1
@@ -122,7 +130,7 @@ Debian source to follow: baresip is built from upstream.
 6. **Gates:** every gate must pass (see below); any failure aborts before upload.
 7. **Sign and upload:** `debsign` the `.changes` with the builder upload key, then
    an OpenSSH `sftp` batch upload over the private network into the archive's own
-   incoming directory in the upload chroot (asterisk `/incoming`, baresip
+   incoming directory in the upload chroot (asterisk `/incoming-asterisk-24`, baresip
    `/incoming-baresip`; the upload account's forced `internal-sftp` accepts nothing
    else, and trixie's `dput` offers no sftp method). The `.changes` file is
    transferred after everything it references, because ingestion on the packages
@@ -172,7 +180,9 @@ The gates are the quality bar; they run on every build:
 - **Meta-package coverage** — the meta packages pull in the intended groups.
   Primary only: the meta package is `Architecture: all`, built by amd64; the arm64
   full install (module-load gate) still proves every group exists on arm64.
-- **Upgrade** — upgrading from the previously published version succeeds. Primary
+- **Upgrade** — upgrading from the previously published version succeeds; the
+  first build of a new archive line has none, and its step from the previous
+  line is checked once by hand. Primary
   only: by the time arm64 builds, the archive no longer holds the `asterisk-config`
   its previous version depends on, so that version cannot be installed to upgrade
   from; the transition is packaging, identical on every architecture.

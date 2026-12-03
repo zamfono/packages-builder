@@ -128,10 +128,10 @@ class RunSubcommandTests(unittest.TestCase):
 
 
 class PrimaryRebuildTests(unittest.TestCase):
-    PUBLISHED = ["1:22.10.1-1+zamfono13.1"]
+    PUBLISHED = ["1:24.0.0-1+zamfono13.1"]
 
-    def _next_build(self, rebuild):
-        with patch("orchestrator.cli.sid_asterisk_version", return_value="1:22.10.1-1"), \
+    def _next_build(self, rebuild, sid="1:24.0.0-1"):
+        with patch("orchestrator.cli.sid_asterisk_version", return_value=sid), \
                 patch("orchestrator.cli.published_source_versions", return_value=self.PUBLISHED):
             return _next_build("amd64", rebuild)
 
@@ -140,8 +140,16 @@ class PrimaryRebuildTests(unittest.TestCase):
 
     def test_rebuild_builds_it_again_as_the_next_counter(self):
         self.assertEqual(
-            self._next_build(rebuild=True), ("1:22.10.1-1+zamfono13.2", "1:22.10.1-1+zamfono13.1"),
+            self._next_build(rebuild=True), ("1:24.0.0-1+zamfono13.2", "1:24.0.0-1+zamfono13.1"),
         )
+
+    def test_another_major_in_sid_stops_the_build(self):
+        # sid's newer version must not land in this major's archive, nor an
+        # older major's in an archive that is still empty
+        for sid in ("1:25.0.0-1", "1:22.10.1-1"):
+            for rebuild in (False, True):
+                with self.assertRaisesRegex(RuntimeError, "builds Asterisk 24 only"):
+                    self._next_build(rebuild, sid)
 
 
 @patch("orchestrator.cli.sid_asterisk_version", side_effect=AssertionError("followers never read sid"))

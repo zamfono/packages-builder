@@ -16,17 +16,9 @@ from pathlib import Path
 # debian/changelog). A changed or vanished Debian patch stops the build for a
 # human to decide again: when Debian ships the fix, that is the signal to
 # drop our copy.
-REPLACED_DEBIAN_PATCHES = {
-    "2016_opus_plc.patch": (
-        "63d984e124dcb6aa3265b4cd2b2d48266f50c036208c8f049319a483f4118b9f",
-        "Debian's version silently drops every frame on a transcoded call leg"
-        " after the far end changes SSRC to a slightly lower RTP sequence"
-        " number, often for the rest of the call (asterisk/asterisk#1324). The"
-        " fixed version only acts on translation paths starting with a"
-        " native-PLC decoder (Opus, Speex, iLBC) and treats a sequence number"
-        " jump of more than 50 packets as a new stream (Debian #1151451).",
-    ),
-}
+# None today: Debian adopted our 2016_opus_plc.patch in 1:24.0.0+dfsg+~cs6.17.60671434-1
+# (Debian #1151451).
+REPLACED_DEBIAN_PATCHES: "dict[str, tuple[str, str]]" = {}
 
 
 def replace_debian_patches(

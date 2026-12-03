@@ -8,6 +8,7 @@ from orchestrator.versioncheck import (
     newest_first,
     should_build,
     strip_zamfono_suffix,
+    upstream_major,
 )
 
 
@@ -72,6 +73,12 @@ class ShouldBuildTests(unittest.TestCase):
             result = should_build("20.8.0~dfsg-1", "20.8.0~dfsg-1+zamfono13.1")
         self.assertFalse(result)
         self.assertEqual(calls, [("20.8.0~dfsg-1", "gt", "20.8.0~dfsg-1")])
+
+
+class UpstreamMajorTests(unittest.TestCase):
+    def test_with_and_without_epoch(self):
+        self.assertEqual(upstream_major("1:24.0.0+dfsg+~cs6.17.60671434-1"), "24")
+        self.assertEqual(upstream_major("22.10.1-1+zamfono13.3"), "22")
 
 
 class NewestFirstTests(unittest.TestCase):
